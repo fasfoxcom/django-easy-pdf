@@ -11,7 +11,7 @@ except ImportError:
 from django.core.files.base import ContentFile
 from django.http import HttpResponse, HttpRequest
 from django.template import loader
-from weasyprint import CSS, HTML, default_url_fetcher
+from weasyprint import CSS, HTML
 # Django >= 4 doesn't have utils.six and utils.http.urlquote modules.
 # We will replace them with the python native modules they are alias for.
 from six import BytesIO
@@ -28,7 +28,7 @@ __all__ = [
 CONTENT_TYPE = 'application/pdf'
 
 
-def html_to_pdf(content, stylesheets=None, base_url=None, url_fetcher=default_url_fetcher, media_type='print'):
+def html_to_pdf(content, stylesheets=None, base_url=None, url_fetcher=None, media_type='print'):
     # type: (Text, Optional[List[CSS]], Optional[Text], Callable, Text) -> bytes
     """
     Converts HTML ``content`` into PDF document.
@@ -51,9 +51,9 @@ def html_to_pdf(content, stylesheets=None, base_url=None, url_fetcher=default_ur
     :param base_url:
             The base used to resolve relative URLs. See WeasyPrint docs.
     :param url_fetcher:
-            A function or other callable with the same signature
-            as :func:`weasyprint.default_url_fetcher` called to fetch external resources
-            such as stylesheets and images.
+            A :class:`weasyprint.URLFetcher` or a callable with the same signature,
+            called to fetch external resources such as stylesheets and images.
+            Defaults to WeasyPrint's own fetcher.
             See https://weasyprint.readthedocs.io/en/latest/tutorial.html#url-fetchers.
     :param media_type:
             The media type to use for ``@media``. Defaults to ``'print'``.
@@ -62,7 +62,9 @@ def html_to_pdf(content, stylesheets=None, base_url=None, url_fetcher=default_ur
     :returns: PDF content
     """
 
-    html = HTML(string=content, base_url=base_url, url_fetcher=url_fetcher, media_type=media_type)
+    # WeasyPrint >= 70 has no default_url_fetcher: only pass a fetcher the caller gave.
+    html_kwargs = {} if url_fetcher is None else {'url_fetcher': url_fetcher}
+    html = HTML(string=content, base_url=base_url, media_type=media_type, **html_kwargs)
     dest = BytesIO()
     html.write_pdf(dest, stylesheets=stylesheets)
     return dest.getvalue()
